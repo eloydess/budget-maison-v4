@@ -70,9 +70,13 @@ var App = window.App = (function () {
   function enrich(o) {
     var c = S.catMap[o.cat] || { type: o.mt >= 0 ? 'Recette' : 'Dépense', nature: 'Variable', groupe: '12 Divers', icone: '📦' };
     o.type = c.type; o.groupe = c.groupe; o.nature = c.nature; o.icone = c.icone;
+    // Remboursement important (500 € et plus) reçu sur un poste de dépense : rentrée ponctuelle, jamais une dépense négative
+    o.remb = o.type === 'Dépense' && o.mt >= REMB_MIN;
+    if (o.remb) o.type = 'Recette';
     o.m = BM.budgetMonth(o.date, o.cat, o.moisForce, S.catMap, S.data.params.jourBascule);
     return o;
   }
+  var REMB_MIN = 500;
   function sortOps() { S.ops.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? 1 : -1); }); }
   function saveCache() {
     var d = S.data;
@@ -92,13 +96,13 @@ var App = window.App = (function () {
       M.n++;
       if (BM.isUnclassified(o.cat)) M.todo++;
       var a = amt(o);
-      if (o.type === 'Recette') { M.rec += a; if (BM.isRegularIncome(o.lib, o.cat, S.catMap)) M.recReg += a; else { M.recExc += a; if (BM.norm(o.lib).indexOf('VERSEMENT') !== -1) M.esp += a; } }
+      if (o.type === 'Recette') { M.rec += a; if (!o.remb && BM.isRegularIncome(o.lib, o.cat, S.catMap)) M.recReg += a; else { M.recExc += a; if (BM.norm(o.lib).indexOf('VERSEMENT') !== -1) M.esp += a; } }
       else if (o.type === 'Dépense') { M.dep += a; if (LOAN_CATS.indexOf(o.cat) !== -1) M.loan += a; if (o.nature === 'Fixe') M.depFixe += a; else M.depVar += a; M.groups[o.groupe] = (M.groups[o.groupe] || 0) + a; }
       else if (o.type === 'Épargne') M.epa += a;
       else if (o.type === 'Projet') M.proj += a;
       else if (o.type === 'Transfert' && o.cat === "Compte courant d'associé") M.cca -= o.mt;
       if ((o.type === 'Dépense' || o.type === 'Projet') && /^13/.test(o.groupe || '')) M.proc += a;
-      if (o.type !== 'Transfert') M.cats[o.cat] = (M.cats[o.cat] || 0) + a;
+      if (o.type !== 'Transfert' && !o.remb) M.cats[o.cat] = (M.cats[o.cat] || 0) + a;
     });
     S.stats = st; S.lastDate = last;
     // Fraîcheur des données par compte : la plus récente entre la dernière opération et la date de couverture du dernier relevé
@@ -155,6 +159,18 @@ var App = window.App = (function () {
         if (score < bestScore) { bestScore = score; best = o; }
       }
       if (best) { used[best.id] = true; ev.paid = best; }
+    });
+    // Échéance prélevée en plusieurs fois (ex. : assurance emprunteur, 4 contrats) : somme des opérations de la même catégorie sur 4 jours
+    evs.forEach(function (ev) {
+      if (ev.paid || ev.src === 'pret') return;
+      var c = S.ops.filter(function (o) { return !used[o.id] && o.compte === ev.compte && o.cat === ev.cat && (o.mt > 0) === (ev.mt > 0) && Math.abs(BM.diffDays(o.date, ev.date)) <= 12; });
+      for (var i = 0; i < c.length; i++) {
+        var grp = c.filter(function (o) { var d = BM.diffDays(c[i].date, o.date); return d >= 0 && d <= 3; });
+        var s = grp.reduce(function (t, o) { return t + o.mt; }, 0);
+        if (grp.length > 1 && Math.abs(Math.abs(s) - Math.abs(ev.mt)) <= Math.abs(ev.mt) * 0.03) {
+          grp.forEach(function (o) { used[o.id] = true; }); ev.paid = grp[0]; ev.paidAll = grp; break;
+        }
+      }
     });
     return evs;
   }
@@ -215,7 +231,7 @@ var App = window.App = (function () {
     var names = comptes.map(function (c) { return c.nom; });
     // Dépenses variables quotidiennes (90 derniers jours de données), hors opérations rapprochées d'une échéance
     var evPast = matchEvents(events(BM.addDays(today, -110), today));
-    var matched = {}; evPast.forEach(function (e) { if (e.paid) matched[e.paid.id] = true; });
+    var matched = {}; evPast.forEach(function (e) { if (e.paid) (e.paidAll || [e.paid]).forEach(function (o) { matched[o.id] = true; }); });
     var daily = {};
     names.forEach(function (n) {
       var lastC = S.lastDate[n] || today, from = BM.addDays(lastC, -90), sum = 0;
@@ -289,7 +305,10 @@ var App = window.App = (function () {
       list.push({ p: p, st: st });
     });
     var rv = revenusReguliers();
-    var effort = rv.retenus ? tot / rv.retenus : null;
+    // Assurance emprunteur : une seule définition du taux d'effort dans toute l'application (mensualités + assurance, norme HCSF)
+    var assur = 0;
+    S.data.echeances.forEach(function (e) { if (e.actif && e.sens !== 'Crédit' && e.cat === 'Assurance emprunteur' && (!e.fin || e.fin >= S.today)) assur += e.montant / (BM.PERIODES[e.periodicite] || 1); });
+    var charges = BM.r2(tot + assur), effort = rv.retenus ? charges / rv.retenus : null;
     // Échéancier des mensualités (escalier) sur les mois à venir
     var horizon = 0; list.forEach(function (x) { if (x.st.restantMois) horizon = Math.max(horizon, x.st.restantMois); });
     horizon = Math.min(Math.max(horizon, 12), 240);
@@ -301,7 +320,7 @@ var App = window.App = (function () {
     }
     var ends = list.filter(function (x) { return x.st.fin; }).map(function (x) { return { p: x.p, fin: x.st.fin, gain: x.p.mensualite }; })
       .sort(function (a, b) { return a.fin < b.fin ? -1 : 1; });
-    return { total: BM.r2(tot), crd: BM.r2(crd), crdKnown: crdKnown, reste: BM.r2(reste), resteKnown: resteKnown, list: list, rv: rv, effort: effort, labels: labels, values: values, ends: ends };
+    return { total: BM.r2(tot), assur: BM.r2(assur), charges: charges, crd: BM.r2(crd), crdKnown: crdKnown, reste: BM.r2(reste), resteKnown: resteKnown, list: list, rv: rv, effort: effort, labels: labels, values: values, ends: ends };
   }
 
   /* ---------------- Autonomie de trésorerie (repris de l'appli mobile v3.x) ----------------
@@ -319,9 +338,7 @@ var App = window.App = (function () {
   function pilotage() {
     if (S._cache.pil) return S._cache.pil;
     var P = S.data.params, dt = debt(), rv = revenusReguliers(), plan = S.data.plan || [];
-    var assur = 0;
-    S.data.echeances.forEach(function (e) { if (e.actif && e.sens !== 'Crédit' && e.cat === 'Assurance emprunteur') assur += e.montant / (BM.PERIODES[e.periodicite] || 1); });
-    var charges = BM.r2(dt.total + assur), seuil = (P.seuilEffort || 35) / 100;
+    var assur = dt.assur, charges = dt.charges, seuil = (P.seuilEffort || 35) / 100;
     function row(m) {
       var x = M(m);
       return { m: m, recReg: BM.r2(x.recReg), recExc: BM.r2(x.recExc), loan: BM.r2(x.loan), vie: BM.r2(x.dep - x.loan), proc: BM.r2(x.proc + Math.max(0, x.cca)),
@@ -347,7 +364,7 @@ var App = window.App = (function () {
     var precMois = vieRef ? epa / vieRef : null;
     var au = autonomy();
     var I = {
-      effort: { v: rv.retenus ? charges / rv.retenus : null, base: charges, rev: rv.retenus, seuil: seuil, ecart: BM.r2(charges - seuil * rv.retenus) },
+      effort: { v: dt.effort, base: charges, rev: rv.retenus, seuil: seuil, ecart: BM.r2(charges - seuil * rv.retenus) },
       vie: { v: a3('vie'), last: row(last).vie, ref: vieRef, ecart: BM.r2(a3('vie') - vieRef) },
       struct: { v: a3('struct'), prev: a3('struct', prev3), last: row(last).struct },
       proc: { v: a3('proc'), prev: a3('proc', prev3), last: row(last).proc },
@@ -502,11 +519,11 @@ var App = window.App = (function () {
     // 2. Reste à vivre
     if (mv.rav < 0) add({ sev: 'bad', icon: '🧭', prio: 95, title: 'Mois en déficit', text: 'En tenant compte des prélèvements encore attendus, ' + monthLabel(cur) + ' finira à ' + eur0(mv.rav) + '. Chaque dépense non essentielle compte jusqu\'à la fin du mois.', go: { view: 'home' } });
     // 3. Opérations à classer
-    var todo = S.ops.filter(function (o) { return BM.isUnclassified(o.cat) && o.m >= BM.addMonths(cur, -6); });
+    var todo = S.ops.filter(function (o) { return BM.isUnclassified(o.cat); });
     if (todo.length) {
       var byM = {}; todo.forEach(function (o) { var k = merchant(o.lib); (byM[k] = byM[k] || []).push(o); });
       var top = Object.keys(byM).filter(function (k) { return byM[k].length >= 2; }).sort(function (a, b) { return byM[b].length - byM[a].length; })[0];
-      add({ sev: 'warn', icon: '🗂️', prio: 80, title: todo.length + ' opération' + (todo.length > 1 ? 's' : '') + ' à classer (6 derniers mois)',
+      add({ sev: 'warn', icon: '🗂️', prio: 80, title: todo.length + ' opération' + (todo.length > 1 ? 's' : '') + ' à classer',
         text: 'Tant qu\'elles ne sont pas classées, vos enveloppes sont faussées.' + (top ? ' « ' + pretty(byM[top][0].lib) + ' » revient ' + byM[top].length + ' fois : une règle les classera toutes.' : ''),
         action: { label: 'Tri express', fn: 'tri' } });
     }
@@ -549,9 +566,9 @@ var App = window.App = (function () {
     // 7. Endettement
     var dt = debt();
     if (dt.effort != null && dt.effort * 100 > (P.seuilEffort || 35)) {
-      var needed = dt.total - dt.rv.retenus * (P.seuilEffort || 35) / 100;
+      var needed = dt.charges - dt.rv.retenus * (P.seuilEffort || 35) / 100;
       add({ sev: 'bad', icon: '🏦', prio: 75, title: 'Taux d\'effort de ' + pct(dt.effort) + ' (seuil ' + (P.seuilEffort || 35) + ' %)',
-        text: 'Vos mensualités (' + eur0(dt.total) + ') absorbent ' + pct(dt.effort) + ' de vos revenus réguliers (' + eur0(dt.rv.retenus) + '). Il faudrait alléger les mensualités de ' + eur0(needed) + ' / mois pour revenir au seuil.',
+        text: 'Vos mensualités et l\'assurance emprunteur (' + eur0(dt.charges) + ') absorbent ' + pct(dt.effort) + ' de vos revenus réguliers (' + eur0(dt.rv.retenus) + '). Il faudrait alléger les mensualités de ' + eur0(needed) + ' / mois pour revenir au seuil.',
         go: { view: 'avenir', tab: 'prets' } });
     }
     dt.ends.forEach(function (e) {
@@ -602,9 +619,8 @@ var App = window.App = (function () {
     var stale = S.data.comptes.filter(function (c) { var l = S.fresh[c.nom]; return c.actif && c.nature !== 'Épargne' && l && BM.diffDays(l, S.today) > 8 && BM.diffDays(l, S.today) <= 60; });
     if (stale.length) add({ sev: 'warn', icon: '📥', prio: 55, title: 'Relevés à importer', text: stale.map(function (c) { return c.nom + ' (depuis le ' + dateLabel(S.fresh[c.nom]) + ')'; }).join(', ') + '. Les chiffres du mois sont incomplets tant que ces relevés manquent.', action: { label: 'Importer', fn: 'import' } });
     // 12. Épargne
-    var r3 = lastMonths(3).map(function (m) { var s = M(m); return s.recReg ? (s.recReg - s.dep) / s.recReg : 0; });
-    var tEp = avg(r3);
-    if (tEp < 0.05) {
+    var tEp = tauxEpargne(lastMonths(3));
+    if (tEp != null && tEp < 0.05) {
       var fixed = avg(lastMonths(6).map(function (m) { return M(m).depFixe; }));
       add({ sev: tEp < 0 ? 'bad' : 'warn', icon: '🐷', prio: 42, title: 'Taux d\'épargne de ' + pct(tEp) + ' (3 derniers mois)', text: 'Hors revenus exceptionnels, les dépenses ' + (tEp < 0 ? 'dépassent' : 'absorbent presque tous') + ' les revenus réguliers. Repère : une épargne de précaution de 3 mois de charges fixes représente ' + eur0(fixed * 3) + '.' });
     }
@@ -627,8 +643,26 @@ var App = window.App = (function () {
     S._cache.sugg = out;
     return out;
   }
+  /** Taux d'épargne sur plusieurs mois (sommes, pas moyenne des taux). Non calculable sous 1 000 € de revenus par mois. */
+  function tauxEpargne(ms) {
+    var rec = 0, dep = 0; ms.forEach(function (m) { rec += M(m).recReg; dep += M(m).dep; });
+    return ms.length && rec / ms.length >= 1000 ? (rec - dep) / rec : null;
+  }
+  /** Motif de refus d'un mot-clé de règle trop large, ou '' s'il convient. */
+  function ruleRefus(k, cat) {
+    var n = BM.norm(k).trim();
+    if (n.indexOf(' ') !== -1) return '';
+    if (n.length < 4) return 'Mot-clé trop court : ajoutez un second mot.';
+    var autres = {}, nb = 0;
+    S.ops.forEach(function (o) { if (o.cat !== cat && !BM.isUnclassified(o.cat) && BM.norm(o.lib).indexOf(n) !== -1) { autres[o.cat] = 1; nb++; } });
+    return nb ? '« ' + k + ' » est trop large : il figure déjà dans ' + nb + ' opération(s) classée(s) en ' + Object.keys(autres).slice(0, 2).join(', ') + '. Ajoutez un second mot.' : '';
+  }
   function objective(g) {
-    var bal = g.compte ? (S.balances[g.compte] || 0) : 0, have = bal + (g.deja || 0);
+    // Épargne de précaution : tous les livrets comptent, comme dans l'écran Pilotage
+    var prec = /PRECAUTION/.test(BM.norm(g.nom)), bal = 0;
+    if (prec) S.data.comptes.forEach(function (c) { if (c.actif && c.nature === 'Épargne') bal += S.balances[c.nom] || 0; });
+    else bal = g.compte ? (S.balances[g.compte] || 0) : 0;
+    var have = bal + (g.deja || 0);
     var mLeft = g.date ? Math.max(1, BM.monthsBetween(BM.ym(S.today), BM.ym(g.date))) : null;
     var rest = Math.max(0, g.cible - have), per = mLeft ? rest / mLeft : null;
     var pctv = g.cible ? Math.min(1, have / g.cible) : 0;
@@ -654,6 +688,6 @@ var App = window.App = (function () {
     groupColor: groupColor, groupLabel: groupLabel, M: M, lastMonths: lastMonths, median: median, avg: avg, catHistory: catHistory, amt: amt,
     events: events, matchEvents: matchEvents, monthView: monthView, envelope: envelope, projection: projection, debt: debt, revenusReguliers: revenusReguliers,
     merchant: merchant, keywordFor: keywordFor, pretty: pretty, guessCats: guessCats, recurring: recurring, suggestions: suggestions, objective: objective,
-    applyCats: applyCats, addOps: addOps, loanCat: loanCat, autonomy: autonomy, threeMonths: threeMonths, pilotage: pilotage, payoffOrder: payoffOrder, LOAN_CATS: LOAN_CATS
+    applyCats: applyCats, addOps: addOps, loanCat: loanCat, autonomy: autonomy, threeMonths: threeMonths, tauxEpargne: tauxEpargne, ruleRefus: ruleRefus, pilotage: pilotage, payoffOrder: payoffOrder, LOAN_CATS: LOAN_CATS
   };
 })();

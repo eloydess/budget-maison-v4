@@ -152,7 +152,7 @@ button { cursor: pointer; }
 .sugg .x { color: var(--ink-2); font-size: 13.5px; margin-top: 2px; }
 .sugg .gain { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: var(--good-soft); color: var(--good-ink); }
 .sugg .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 7px; background: var(--surface-2); color: var(--ink-2); }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 7px; background: var(--surface-2); color: var(--ink-2); }
 .tag.bad { background: var(--bad-soft); color: var(--bad-ink); } .tag.warn { background: var(--warn-soft); color: var(--warn-ink); } .tag.good { background: var(--good-soft); color: var(--good-ink); }
 
 /* ---------- Barres d'enveloppe ---------- */
@@ -209,10 +209,10 @@ button { cursor: pointer; }
 /* ---------- Navigation ---------- */
 .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + var(--safe-b)); }
-.nav button { flex: 1; border: 0; background: none; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 650; color: var(--ink-3); padding: 4px 0; position: relative; }
+.nav button { flex: 1; border: 0; background: none; display: grid; justify-items: center; gap: 2px; font-size: 12px; font-weight: 650; color: var(--ink-3); padding: 4px 0; position: relative; }
 .nav button svg { width: 24px; height: 24px; }
 .nav button.on { color: var(--accent); }
-.nav .badge { position: absolute; top: 0; left: calc(50% + 6px); background: var(--bad); color: #fff; font-size: 10px; font-weight: 800; border-radius: 8px; padding: 1px 5px; }
+.nav .badge { position: absolute; top: 0; left: calc(50% + 6px); background: var(--bad); color: #fff; font-size: 12px; font-weight: 800; border-radius: 8px; padding: 1px 5px; }
 @media (min-width: 900px) {
   .nav { top: 0; right: auto; width: 88px; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 24px 4px; border-top: 0; border-right: 1px solid var(--line); }
   .nav button { flex: none; padding: 10px 0; }
@@ -235,7 +235,7 @@ button { cursor: pointer; }
 .catlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
 .catlist button { text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 11px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
 .catlist button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-.catlist .gl { grid-column: 1 / -1; font-size: 11.5px; font-weight: 800; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; margin-top: 8px; }
+.catlist .gl { grid-column: 1 / -1; font-size: 12px; font-weight: 800; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; margin-top: 8px; }
 
 /* ---------- Tableaux ---------- */
 .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -246,7 +246,7 @@ button { cursor: pointer; }
 
 /* ---------- Graphiques ---------- */
 .chart { width: 100%; display: block; overflow: visible; }
-.chart text { fill: var(--ink-3); font-size: 11px; }
+.chart text { fill: var(--ink-3); font-size: 12px; }
 .chart .gridl { stroke: var(--grid); stroke-width: 1; }
 .chart .zero { stroke: var(--ink-3); stroke-width: 1; }
 .legend-row { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-2); margin-top: 8px; }
@@ -279,7 +279,7 @@ button { cursor: pointer; }
 .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; }
 .sync i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; }
 .sync.off i { background: #fbbf24; }
-.pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .login { min-height: 100vh; display: grid; place-content: center; padding: 24px; color: #fff; text-align: center;
   background: radial-gradient(1200px 600px at 80% -10%, #4b3bc7 0%, transparent 60%), linear-gradient(160deg, #1b2142, #2a2f6b); }
 .login .card { color: var(--ink); width: min(380px, calc(100vw - 32px)); text-align: left; }
@@ -314,3 +314,9 @@ button { cursor: pointer; }
 .tbl-tight th, .tbl-tight td { padding: 5px 4px; font-size: 12.5px; }
 .tag.muted { opacity: .7; }
 ol.small { padding-left: 18px; margin: 6px 0; }
+
+/* v5.1 — écran tactile : toute cible fait au moins 44 px de haut (WCAG 2.5.5) */
+@media (pointer: coarse) {
+  .btn, .btn.sm, .chip, .link, .seg button, .catlist button, select, .input { min-height: 44px; }
+  .iconbtn, .monthsw button { width: 44px; height: 44px; }
+}

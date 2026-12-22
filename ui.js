@@ -75,7 +75,7 @@ var UI = window.UI = (function () {
   function render(top) {
     Charts.hideTip();
     var y = window.scrollY, app = $('#app');
-    var todo = S.ops.filter(function (o) { return A.S.catMap && o.cat.indexOf('À classer') === 0 && o.m >= BM.addMonths(BM.ym(S.today), -12); }).length;
+    var todo = S.ops.filter(function (o) { return A.S.catMap && o.cat.indexOf('À classer') === 0; }).length;
     var view = { home: home, ops: ops, budget: budget, avenir: UI2.avenir, plus: UI2.plus }[S.view] || home;
     app.innerHTML = '<div class="shell">' + view.html() + '</div>' +
       '<nav class="nav" aria-label="Navigation">' + NAV.map(function (n) {
@@ -143,12 +143,12 @@ var UI = window.UI = (function () {
       // Tuiles
       var cour = 0, epa = 0;
       S.data.comptes.forEach(function (c) { if (!c.actif) return; if (c.nature === 'Épargne') epa += S.balances[c.nom]; else cour += S.balances[c.nom]; });
-      var dt = A.debt(), todo = S.ops.filter(function (o) { return o.cat.indexOf('À classer') === 0 && o.m >= BM.addMonths(BM.ym(S.today), -12); }).length;
+      var dt = A.debt(), nc = S.ops.filter(function (o) { return o.cat.indexOf('À classer') === 0; }), todo = nc.length, todo12 = nc.filter(function (o) { return o.m >= BM.addMonths(BM.ym(S.today), -12); }).length;
       out += '<section class="card span"><div class="tiles t4">' +
         tile('Comptes courants', eur0(cour), 'solde estimé aujourd\'hui', '', 'go-courants') +
         tile('Épargne', eur0(epa), 'livrets suivis', '', 'go-epargne') +
-        tile("Taux d'effort", dt.effort == null ? '–' : A.pct(dt.effort), 'seuil ' + (P.seuilEffort || 35) + ' %', dt.effort * 100 > (P.seuilEffort || 35) ? 'bad' : 'good', 'go-prets') +
-        tile('À classer', String(todo), todo ? 'opérations (12 mois)' : 'tout est classé 👌', todo ? 'warn' : 'good', 'go-tri') + '</div>' +
+        tile("Taux d'effort", dt.effort == null ? '–' : A.pct(dt.effort), 'crédits + assurance · seuil ' + (P.seuilEffort || 35) + ' %', dt.effort * 100 > (P.seuilEffort || 35) ? 'bad' : 'good', 'go-prets') +
+        tile('À classer', String(todo), todo ? 'opérations, dont ' + todo12 + ' sur 12 mois' : 'tout est classé 👌', todo ? 'warn' : 'good', 'go-tri') + '</div>' +
         '<div class="row between mt8" data-tile="go-tous" style="cursor:pointer"><span class="small ink2">Total comptes courants + épargne</span><b class="num ' + (cour + epa < 0 ? 'bad' : '') + '">' + eur0(cour + epa) + ' ›</b></div></section>';
       // v5 : gagne-t-on du terrain ?
       var pl = A.pilotage();
@@ -386,6 +386,7 @@ var UI = window.UI = (function () {
         if (rule) {
           if (!k) { toast('Saisissez un mot-clé pour la règle.'); return; }
           if (BM.norm(o.lib).indexOf(BM.norm(k)) === -1) { toast('Le mot-clé doit figurer dans le libellé bancaire.'); return; }
+          var rf = A.ruleRefus(k, sel); if (rf) { toast(rf, 5000); return; }
           p = p.then(function () { return A.api('addRule', { mot: k, cat: sel, apply: true, toutes: $('#all', sh).checked }); }).then(function (r) {
             S.data.regles.push({ mot: k, cat: sel, compte: '' }); S.rules = BM.prepareRules(S.data.regles);
             A.applyCats(r.changed);
@@ -445,6 +446,7 @@ var UI = window.UI = (function () {
           b.onclick = function () {
             var cat = b.dataset.c, rule = $('#rl', sh).checked, k = $('#kw', sh).value.trim();
             if (rule && BM.norm(o.lib).indexOf(BM.norm(k)) === -1) { toast('Le mot-clé doit figurer dans le libellé.'); return; }
+            var rf = rule ? A.ruleRefus(k, cat) : ''; if (rf) { toast(rf, 5000); return; }
             b.disabled = true;
             var p = rule ? A.api('addRule', { mot: k, cat: cat, apply: true }).then(function (r) {
               S.data.regles.push({ mot: k, cat: cat, compte: '' }); S.rules = BM.prepareRules(S.data.regles);

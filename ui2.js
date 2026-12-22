@@ -85,9 +85,9 @@ var UI2 = window.UI2 = (function () {
     var out = '<section class="card"><div class="row" style="align-items:center;flex-wrap:wrap;gap:16px"><div style="flex:1;min-width:200px;text-align:center">' +
       Charts.gauge(eff, Math.max(80, eff + 5), P.seuilEffort || 35, eff > (P.seuilEffort || 35) ? 'var(--bad)' : 'var(--good)') +
       '<div style="margin-top:-38px;font-size:28px;font-weight:800" class="num ' + (eff > (P.seuilEffort || 35) ? 'bad' : 'good') + '">' + (dt.effort == null ? '–' : A.pct(dt.effort)) + '</div>' +
-      '<div class="small muted">taux d\'effort · repère ' + (P.seuilEffort || 35) + ' % (norme HCSF)</div></div>' +
+      '<div class="small muted">taux d\'effort, assurance comprise · repère ' + (P.seuilEffort || 35) + ' % (norme HCSF)</div></div>' +
       '<div class="tiles" style="flex:1.4;min-width:260px">' +
-      U().tile('Mensualités', eur0(dt.total), dt.list.length + ' prêt(s) en cours') +
+      U().tile('Mensualités', eur0(dt.total), dt.list.length + ' prêt(s) en cours' + (dt.assur ? ' · + assurance ' + eur0(dt.assur) : '')) +
       U().tile('Revenus réguliers', eur0(dt.rv.retenus), dt.rv.declares ? 'déclarés dans l\'échéancier' : 'moyenne 6 mois') +
       U().tile('Capital restant dû', eur0(dt.crd), dt.crdKnown ? 'estimé' : 'partiel : prêts sans taux ni CRD', dt.crdKnown ? '' : 'warn') +
       U().tile('Reste à rembourser', eur0(dt.reste), dt.resteKnown ? 'mensualités restantes' : 'partiel : dates de fin manquantes', dt.resteKnown ? '' : 'warn') + '</div></div>' +
@@ -284,7 +284,7 @@ var UI2 = window.UI2 = (function () {
         ecart: I.liq.ecart != null ? A.sgn(I.liq.ecart, 0) : '–',
         sens: 'Ce qui reste pour absorber un imprévu.' }) +
       ind({ k: 'Épargne de précaution', v: fmtM(I.prec.v), cls: I.prec.v != null && I.prec.v < I.prec.cible ? 'warn' : 'good',
-        base: 'livrets ' + eur0(I.prec.montant) + ' ÷ plafond de vie courante ' + eur0(P.plafondVie || 0),
+        base: 'tous les livrets : ' + eur0(I.prec.montant) + ' ÷ plafond de vie courante ' + eur0(P.plafondVie || 0),
         comp: 'cible : ' + I.prec.cible + ' mois',
         ecart: I.prec.manque ? 'il manque ' + eur0(I.prec.manque) : 'cible atteinte',
         sens: 'Matelas recommandé de 3 à 6 mois de dépenses avant tout remboursement anticipé.' }) +
@@ -449,16 +449,16 @@ var UI2 = window.UI2 = (function () {
     var out = '<div class="seg">' + [6, 12, 24].map(function (k) { return '<button data-an="' + k + '" class="' + ((S.anN || 12) === k ? 'on' : '') + '">' + k + ' mois</button>'; }).join('') + '</div>';
     out += '<section class="card"><div class="small muted">' + A.monthLabel(ms[0]) + ' → ' + A.monthLabel(ms[n - 1]) + ' (mois complets)</div><div class="tiles t4 mt8">' +
       U().tile('Revenus réguliers', eur0(rec / n), 'par mois') + U().tile('Dépenses', eur0(dep / n), 'par mois') +
-      U().tile("Taux d'épargne", rec ? A.pct((rec - dep) / rec) : '–', 'hors exceptionnel', rec - dep < 0 ? 'bad' : 'good') +
+      U().tile("Taux d'épargne", rec / n >= 1000 ? A.pct((rec - dep) / rec) : 'non calculable', rec / n >= 1000 ? 'hors exceptionnel' : 'revenus sous 1 000 € par mois', rec / n < 1000 ? '' : rec - dep < 0 ? 'bad' : 'good') +
       U().tile('Exceptionnel', eur0(recExc), 'sur la période (dons…)') + '</div>' +
       '<div id="c-hist" class="mt12"></div><div class="legend-row"><span><i style="background:var(--s1)"></i>Revenus réguliers</span><span><i style="background:var(--s2)"></i>Dépenses</span></div></section>';
     // Comparaison 3 mois (repris de l'appli mobile v3.x)
-    var t3 = A.threeMonths(BM.ym(S.today), !!S.t3aDate), mm = t3.mois;
+    var t3 = A.threeMonths(S.t3aDate ? BM.ym(S.today) : BM.addMonths(BM.ym(S.today), -1), !!S.t3aDate), mm = t3.mois;
     function ec(av, ap) { if (Math.abs(av) < 0.005 && Math.abs(ap) < 0.005) return ''; var d = ap - av; if (Math.abs(d) < 0.5) return '<span class="tag">=</span>';
       return '<span class="tag ' + (d > 0 ? 'bad' : 'good') + '">' + (d > 0 ? '▲ ' : '▼ ') + eur0(Math.abs(d)) + (Math.abs(av) > 0.005 ? ' ' + Math.round(Math.abs(d) / Math.abs(av) * 100) + ' %' : '') + '</span>'; }
     out += '<section class="card"><div class="card-head"><h2>📆 Comparer les 3 derniers mois</h2></div>' +
-      '<div class="seg"><button data-t3="0" class="' + (S.t3aDate ? '' : 'on') + '">Mois complets</button><button data-t3="1" class="' + (S.t3aDate ? 'on' : '') + '">Jusqu\'au ' + t3.jour + ' de chaque mois</button></div>' +
-      (!S.t3aDate && t3.partiel ? '<p class="small warn mt8">' + A.monthLabel(mm[2]) + ' n\'est pas terminé : comparé à des mois complets, tout paraît en baisse. Choisissez « Jusqu\'au ' + t3.jour + ' » pour une comparaison juste.</p>' : '') +
+      '<div class="seg"><button data-t3="0" class="' + (S.t3aDate ? '' : 'on') + '">3 derniers mois complets</button><button data-t3="1" class="' + (S.t3aDate ? 'on' : '') + '">Mois en cours, jusqu\'au ' + (+S.today.slice(8, 10)) + '</button></div>' +
+      '<p class="tiny muted mt8">' + (S.t3aDate ? 'Chaque mois est arrêté au même jour (' + t3.jour + ') : la comparaison est juste.' : 'Le mois en cours, incomplet, n\'est pas compté ici.') + '</p>' +
       '<div class="scrollx mt8"><table class="tbl"><thead><tr><th>Poste</th>' + mm.map(function (m) { return '<th class="r">' + A.monthLabel(m, true) + '</th>'; }).join('') + '<th class="r">Évolution</th></tr></thead><tbody>' +
       '<tr><td class="b">Sorties</td>' + t3.dep.map(function (v) { return '<td class="r b">' + eur0(v) + '</td>'; }).join('') + '<td class="r">' + ec(t3.dep[1], t3.dep[2]) + '</td></tr>' +
       '<tr><td>Recettes</td>' + t3.rec.map(function (v) { return '<td class="r">' + eur0(v) + '</td>'; }).join('') + '<td></td></tr>' +
@@ -823,8 +823,11 @@ var UI2 = window.UI2 = (function () {
       '<div class="grid2"><div class="field"><label>Plafond vie courante (€ / mois)</label><input class="input" id="p-plafondVie" inputmode="decimal" value="' + (P.plafondVie || '') + '"></div><div class="field"><label>Épargne de précaution visée (mois)</label><input class="input" id="p-precautionMois" inputmode="decimal" value="' + (P.precautionMois || 3) + '"></div></div>' +
       '<p class="tiny muted">Départ du plan : ' + (P.planDate ? A.dateLabel(P.planDate, true) : 'non défini') + ' · dette ' + eur0(P.planDette || 0) + ' · épargne ' + eur0(P.planEpargne || 0) + ' (modifiable dans l\'onglet PARAMETRES du classeur).</p>' +
       '<button class="btn mt12" id="psave">Enregistrer les paramètres</button></section>';
+    var vues = {}; S.ops.forEach(function (o) { vues[o.cat] = 1; });
+    var catLigne = function (c) { return '<div class="op" data-k="' + esc(c.nom) + '"><div class="av">' + (c.icone || '📦') + '</div><div class="grow"><div class="l1">' + esc(c.nom) + '</div><div class="l2">' + esc(A.groupLabel(c.groupe)) + ' · ' + esc(c.type) + ' · ' + esc(c.nature) + (c.rattache ? ' · bascule' : '') + '</div></div><div class="mt num">' + (c.enveloppe ? eur0(c.enveloppe) : '–') + '</div></div>'; };
+    var jamais = S.data.categories.filter(function (c) { return !vues[c.nom] && !c.enveloppe; }), utiles = S.data.categories.filter(function (c) { return jamais.indexOf(c) === -1; });
     out += '<section class="card"><div class="card-head"><h2>Catégories et enveloppes</h2><button class="btn sm" id="addk">＋ Catégorie</button></div><input class="input" id="kq" placeholder="Filtrer…"><div id="klist" class="mt8">' +
-      S.data.categories.map(function (c) { return '<div class="op" data-k="' + esc(c.nom) + '"><div class="av">' + (c.icone || '📦') + '</div><div class="grow"><div class="l1">' + esc(c.nom) + '</div><div class="l2">' + esc(A.groupLabel(c.groupe)) + ' · ' + esc(c.type) + ' · ' + esc(c.nature) + (c.rattache ? ' · bascule' : '') + '</div></div><div class="mt num">' + (c.enveloppe ? eur0(c.enveloppe) : '–') + '</div></div>'; }).join('') + '</div></section>';
+      utiles.map(catLigne).join('') + (jamais.length ? '<details class="mt12"><summary class="small b" style="cursor:pointer;padding:12px 0">Jamais utilisées (' + jamais.length + ')</summary>' + jamais.map(catLigne).join('') + '</details>' : '') + '</div></section>';
     out += '<section class="card"><div class="card-head"><h2>Règles de classement (' + S.data.regles.length + ')</h2></div><p class="small ink2">La dernière règle qui correspond l\'emporte. Pour en créer une, le plus simple est de partir d\'une opération (fiche opération ou tri express).</p>' +
       '<input class="input" id="rq" placeholder="Rechercher un mot-clé ou une catégorie…"><div id="rlist" class="mt8"></div></section>';
     out += '<section class="card"><h2>Actions</h2><div style="display:grid;gap:10px" class="mt12">' +

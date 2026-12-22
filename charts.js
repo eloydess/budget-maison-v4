@@ -176,7 +176,7 @@ var Charts = (function () {
     });
     if (o.center) {
       var t1 = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', style: 'font-size:17px;font-weight:800;fill:var(--ink)' }, svg); t1.textContent = o.center[0];
-      var t2 = el('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', style: 'font-size:11px' }, svg); t2.textContent = o.center[1];
+      var t2 = el('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', style: 'font-size:12px' }, svg); t2.textContent = o.center[1];
     }
     return svg;
   }
