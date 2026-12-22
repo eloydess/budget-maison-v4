@@ -224,7 +224,7 @@ var BM = (function () {
     daysInMonth: daysInMonth, diffDays: diffDays, monthsBetween: monthsBetween, dayOf: dayOf, pad: pad,
     r2: r2, toNum: toNum, prepareRules: prepareRules, categorize: categorize, isUnclassified: isUnclassified,
     budgetMonth: budgetMonth, isRegularIncome: isRegularIncome, dedupKey: dedupKey, balanceAt: balanceAt, loanStatus: loanStatus,
-    simulateModulation: simulateModulation, occurrences: occurrences, PERIODES: PERIODES, VERSION: '5.1'
+    simulateModulation: simulateModulation, occurrences: occurrences, PERIODES: PERIODES, VERSION: '5.2'
   };
 })();
 if (typeof module !== 'undefined') module.exports = BM;

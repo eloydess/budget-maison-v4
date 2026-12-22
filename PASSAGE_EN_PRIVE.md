@@ -7,3 +7,7 @@ Même montage que l'application Pilotage. Ordre à respecter : ne jamais fermer 
 3. Vérifier : sans connexion, aucune page ni aucun fichier ne s'ouvre ; après connexion, l'application affiche les données ; réinstaller l'icône sur les deux téléphones.
 4. GitHub › Settings : dépôt en privé. L'ancienne adresse GitHub Pages s'éteint.
 5. Changer les codes d'accès de l'application (classeur › menu Budget Maison › Codes d'accès) : l'adresse du serveur a été publique.
+
+## État au 22/12/2026
+Étapes 1 à 3 (accès) faites : projet Pages `budget-maison-v4`, Access « Budget Maison » (adresse principale et `*.`), règle « Budget maison - foyer », session d'un mois. Reste : adresse de la Directrice Générale à ajouter, essai sur téléphone, puis étapes 4 et 5.
+À chaque version : même numéro dans `version.json`, `engine.js` (VERSION), `index.html` et `sw.js` (sinon le bandeau de mise à jour ne s'affiche pas ou reste affiché).

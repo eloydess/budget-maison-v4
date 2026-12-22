@@ -1,6 +1,6 @@
 /* Budget Maison — service worker : l'application s'ouvre même hors connexion (données du dernier passage). */
-var CACHE = 'bm-5.1.1';
-var FILES = ['./', 'index.html', 'styles.css?v=5.1.1', 'config.js?v=5.1.1', 'engine.js?v=5.1.1', 'importer.js?v=5.1.1', 'charts.js?v=5.1.1', 'core.js?v=5.1.1', 'ui.js?v=5.1.1', 'ui2.js?v=5.1.1', 'app.js?v=5.1.1',
+var CACHE = 'bm-5.2';
+var FILES = ['./', 'index.html', 'styles.css?v=5.2', 'config.js?v=5.2', 'engine.js?v=5.2', 'importer.js?v=5.2', 'charts.js?v=5.2', 'core.js?v=5.2', 'ui.js?v=5.2', 'ui2.js?v=5.2', 'app.js?v=5.2',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
@@ -9,6 +9,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // l'API Google n'est jamais mise en cache
+  if (/version\.json$/.test(u.pathname)) return; // numéro de la version en ligne : toujours lu sur le réseau
   // Site privé (Cloudflare Access) : l'ouverture de la page et la connexion passent directement par le réseau, sinon Safari refuse la redirection
   if (/\.pages\.dev$/.test(u.hostname) && (e.request.mode === 'navigate' || u.pathname.indexOf('/cdn-cgi/') === 0)) return;
   // réseau d'abord (mises à jour immédiates), cache en secours

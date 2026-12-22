@@ -95,6 +95,31 @@
     });
   }
 
+  /* ---------------- Bandeau « Nouvelle version disponible » (5.2, demande de M. Gouin du 22/12/2026) ----------------
+     Même fonctionnement que l'application Pilotage : version.json lu à l'ouverture, au retour sur l'application et toutes les 5 minutes. */
+  function plusRecente(a, b) {
+    var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  }
+  function verifVersion() {
+    if (document.getElementById('maj-bande')) return;
+    fetch('version.json?frais=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
+      if (!t || !/^[\d.]+$/.test(String(t.v)) || !plusRecente(t.v, BM.VERSION) || document.getElementById('maj-bande')) return;
+      var b = document.createElement('button');
+      b.id = 'maj-bande'; b.type = 'button';
+      b.innerHTML = '<span class="grow"><b>Nouvelle version disponible (v' + t.v + ')</b><small>Touchez pour mettre à jour l\'application</small></span><span class="maj-btn">Mettre à jour</span>';
+      b.onclick = function () {
+        b.disabled = true; b.textContent = 'Mise à jour en cours…';
+        var aller = function () { location.replace(location.pathname + '?frais=' + Date.now()); };
+        var sw = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
+        Promise.race([sw, new Promise(function (ok) { setTimeout(ok, 3000); })]).then(aller, aller);
+      };
+      document.body.appendChild(b);
+      document.body.style.paddingTop = b.offsetHeight + 'px';
+    }).catch(function () { /* hors ligne */ });
+  }
+
   /* ---------------- Démarrage ---------------- */
   function boot() {
     applyTheme();
@@ -118,4 +143,7 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { /* hors ligne indisponible */ });
   }
   boot();
+  setTimeout(verifVersion, 1500);
+  setInterval(verifVersion, 5 * 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifVersion(); });
 })();
