@@ -244,7 +244,7 @@ function bq_lire_(psu, user) {
         for (;;) {
           (t.transactions || []).forEach(function (o) {
             if (o.status === 'PDNG' || (o.transaction_amount && o.transaction_amount.currency && o.transaction_amount.currency !== 'EUR')) return;
-            var l = bq_ligne_(o); if (!l.date || !l.mt || l.date > jour || l.date < x.de) return;
+            var l = bq_ligne_(o); l.prov = !!o.status && o.status !== 'BOOK'; if (!l.date || !l.mt || l.date > jour || l.date < x.de) return;
             l.compte = x.compte.nom; L.push(l);
           });
           if (!t.continuation_key) break;
@@ -252,6 +252,8 @@ function bq_lire_(psu, user) {
           var q = bq_requete_('get', '/accounts/' + x.uid + '/transactions?date_from=' + x.de + '&continuation_key=' + encodeURIComponent(t.continuation_key), null, psu), u = q.url; delete q.url;
           t = bq_reponse_(UrlFetchApp.fetch(u, q));
         }
+        // Lignes provisoires (annoncées, date et référence encore changeantes) : attendues jusqu'à leur passage définitif
+        if (L.some(function (l) { return !l.prov; })) L = L.filter(function (l) { return !l.prov; });
         L.reverse(); // la banque donne la plus récente en premier
         lignes = lignes.concat(L); x.ok = true;
       } catch (e) {
