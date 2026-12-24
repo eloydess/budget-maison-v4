@@ -23,6 +23,16 @@ var BQ_CONNEXIONS = [
   { id: 'SG_P', banque: 'SG', libelle: 'Société Générale', qui: 'Pierre', motif: /^SOCIETE GENERALE( PARTICULIERS)?$/ },
   { id: 'LBP_P', banque: 'LBP', libelle: 'La Banque Postale', qui: 'Pierre', motif: /^(LA )?BANQUE POSTALE$/ }
 ];
+/**
+ * Livrets non transmis par les banques : chaque virement vu sur le compte courant est reporté sur le livret.
+ * livret / courant : n° de l'onglet COMPTES ; motif : libellé normalisé ; tiers : autre compte possible du même
+ * libellé (le virement n'est reporté que si aucun autre compte suivi n'en est l'origine ou la destination).
+ */
+var BQ_LIVRETS = [
+  { livret: '32497644355', courant: '32119314988', motif: /^VIR (MME AMENAN GOUIN|MME GOUIN AMENAN)\b/ },
+  { livret: '32497644355', courant: '33019108299', motif: /^VIR (MME AMENAN GOUIN|MME GOUIN AMENAN)\b/, seul: true },
+  { livret: '1233048640L', courant: '0102434C017', motif: /1233048640L|\bLIVRET A\b|^VIREMENT (DE|POUR) (M|MR) GOUIN PIERRE\b/ }
+];
 var BQ_LU = 'BANQUE_LU';
 var BQ_LU_ENTETE = ['Clé', 'Compte', 'Date', 'Opération', 'Lu le'];
 
@@ -225,6 +235,42 @@ function bq_noter_(lignes) {
   s.getRange(s.getLastRow() + 1, 1, lignes.length, 5).setValues(lignes.map(function (x) { return [x.l.cle, x.l.compte, x.l.date, x.id, now]; }));
 }
 
+/* ---------------- Livrets suivis par les virements ---------------- */
+/** Calcul pur : virements lus à la banque à reporter sur un livret. vus : clé « LIVRET|id » déjà traitée. */
+function bq_livrets_(ops, comptes, vus, depuis) {
+  var nom = function (no) { var c = comptes.filter(function (x) { return bq_no_(x.no) === no && x.actif; })[0]; return c ? c.nom : ''; };
+  var ajouter = [], noter = [], pris = {};
+  Object.keys(vus).forEach(function (k) { if (/^LIVRET\|/.test(k)) pris[vus[k]] = true; });
+  BQ_LIVRETS.forEach(function (r) {
+    var liv = nom(r.livret), cou = nom(r.courant); if (!liv || !cou) return;
+    ops.forEach(function (o) {
+      var cle = 'LIVRET|' + o.id;
+      if (o.compte !== cou || o.date < depuis || !/^Lecture bancaire/.test(o.lot) || vus[cle] !== undefined || !r.motif.test(BM.norm(o.lib))) return;
+      var oppose = function (x, j) { return Math.abs(x.mt + o.mt) < 0.005 && Math.abs(BM.diffDays(x.date, o.date)) <= j; };
+      // Un mouvement opposé déjà expliqué par ce même livret (motif) ne compte pas comme une autre origine
+      if (r.seul && ops.some(function (x) { return x.compte !== cou && x.compte !== liv && oppose(x, 3) &&
+        !BQ_LIVRETS.some(function (q) { return q.livret === r.livret && nom(q.courant) === x.compte && q.motif.test(BM.norm(x.lib)); }); })) return;
+      var l = { cle: cle, compte: liv, date: o.date };
+      var deja = ops.filter(function (x) { return x.compte === liv && !pris[x.id] && oppose(x, 5); })[0];
+      if (deja) { pris[deja.id] = true; noter.push({ l: l, id: deja.id }); return; }
+      l.mt = BM.r2(-o.mt); l.lib = (o.mt < 0 ? 'Virement reçu de ' : 'Virement vers ') + cou; l.comm = 'Reporté automatiquement depuis ' + cou;
+      ajouter.push(l);
+    });
+  });
+  return { ajouter: ajouter, noter: noter };
+}
+function bq_suivreLivrets_(comptes, jour, now, user) {
+  var x = bq_livrets_(readOps_(), comptes, bq_vus_(), BM.addDays(jour, -60));
+  if (x.ajouter.length) {
+    var add = appendOps_(x.ajouter.map(function (l) { return { date: l.date, compte: l.compte, lib: l.lib, mt: l.mt, cat: 'Transfert interne', comm: l.comm, force: true }; }),
+      'Suivi des livrets du ' + Utilities.formatDate(now, 'Europe/Paris', 'dd/MM/yyyy HH:mm'), user).added;
+    if (add.length !== x.ajouter.length) throw new Error('Livrets : écriture incomplète.');
+    add.forEach(function (o, i) { x.noter.push({ l: x.ajouter[i], id: o.id }); });
+  }
+  bq_noter_(x.noter);
+  return x.ajouter.length;
+}
+
 /* ---------------- Lecture ---------------- */
 function bq_lire_(psu, user) {
   if (!bq_pret_()) throw new Error("La lecture bancaire n'est pas encore installée.");
@@ -280,6 +326,7 @@ function bq_lire_(psu, user) {
     }
     cmp.deplacer.forEach(function (x) { patchOps_([x.id], { date: x.l.date }, user); });
     bq_noter_(cmp.relier);
+    res.livrets = bq_suivreLivrets_(comptes, jour, now, user);
     // 3. Contrôle du solde : la banque fait foi, tout écart est signalé
     var ops = readOps_();
     rat.liste.forEach(function (x) {
@@ -294,7 +341,7 @@ function bq_lire_(psu, user) {
       setCouverture_(n, jour, user);
     });
     bq_props_().setProperty('BQ_ETAT', JSON.stringify(res));
-    if (res.ajoutees) { try { buildTableau_(); } catch (e) { /* le tableau se refait à la prochaine synchronisation */ } }
+    if (res.ajoutees || res.livrets) { try { buildTableau_(); } catch (e) { /* le tableau se refait à la prochaine synchronisation */ } }
     return res;
   } finally { cache.remove('bq_encours'); }
 }
