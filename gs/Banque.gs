@@ -141,10 +141,17 @@ function bq_rattacher_(comptes) {
 
 /* ---------------- Mise en forme ---------------- */
 function bq_jour_(d) { return Utilities.formatDate(d, 'Europe/Paris', 'yyyy-MM-dd'); }
+/** Achat par carte : retire le n° et le nom du porteur ajoutés par la banque (sinon la règle « votre nom » en fait un transfert interne). */
+function bq_carte_(s) {
+  var m = /^CARTE \d+ CB (.+?) (\d{2}\/\d{2}\/\d{2})(?: CB\w{2}\b.*)?$/i.exec(s);
+  if (m) return 'Carte CB ' + m[1] + ' ' + m[2];
+  return /^(CARTE|CB|ACHAT|PAIEMENT)\b/i.test(s) ? s.replace(/\s+(?:CB[A-Z]{2}\s+)?(?:M(?:R|ME|LLE)?\.?\s+)?(?:PIERRE|EMMANUELLA|AMENAN)\s+GOUIN$/i, '') : s;
+}
 function bq_ligne_(t) {
   var mt = Math.abs(Number(t.transaction_amount && t.transaction_amount.amount)), debit = t.credit_debit_indicator === 'DBIT';
   var tiers = (debit ? t.creditor && t.creditor.name : t.debtor && t.debtor.name) || '';
   var ri = t.remittance_information; ri = (Array.isArray(ri) ? ri : [ri]).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  ri = bq_carte_(ri);
   tiers = String(tiers).replace(/\s+/g, ' ').trim();
   var lib = tiers && BM.norm(ri).indexOf(BM.norm(tiers)) === -1 ? (tiers + ' ' + ri).trim() : ri;
   return { date: String(t.booking_date || t.transaction_date || t.value_date || '').slice(0, 10), mt: BM.r2(debit ? -mt : mt),
