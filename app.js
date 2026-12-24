@@ -25,6 +25,49 @@
       else if (S.token) loginScreen(e.message);
     });
   };
+  /* ---------------- Lecture directe des banques (5.3) ----------------
+     L'adresse internet et le navigateur ne sont transmis qu'au moment où l'utilisateur appuie lui-même :
+     la banque sait alors qu'il est présent. Jamais utilisé pour la lecture automatique du matin. */
+  function appareil() {
+    return fetch('/cdn-cgi/trace?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (x) { var m = /^ip=([0-9a-fA-F:.]+)$/m.exec(x); return m ? { ip: m[1], ua: navigator.userAgent } : null; })
+      .catch(function () { return null; });
+  }
+  App.lireBanques = function (btn) {
+    if (S.lecture) return;
+    S.lecture = true;
+    UI.toast('Lecture de vos banques en cours…', 20000);
+    return UI.run(btn, appareil().then(function (p) { return A.api('banqueLire', { psu: p }); })).then(function (r) {
+      S.lecture = false;
+      return App.sync().then(function () {
+        var er = r.banque.connexions.filter(function (c) { return c.erreur; }).length;
+        UI.toast(r.recent ? 'Comptes déjà lus il y a moins d\'une minute.' : (r.ajoutees ? r.ajoutees + ' opération(s) ajoutée(s)' : 'Aucune nouvelle opération') + (er ? ' · ' + er + ' banque(s) à vérifier' : ' ✓'), 4200);
+      });
+    }, function () { S.lecture = false; });
+  };
+  App.relierBanque = function (btn, id) {
+    return UI.run(btn, A.api('banqueLien', { id: id })).then(function (r) {
+      if (!/^https:\/\//.test(r.url || '')) { UI.toast('⚠️ Adresse de la banque absente.'); return; }
+      location.href = r.url;
+    }, function () { /* message déjà affiché */ });
+  };
+  /** Retour de la banque après l'accord : ?state=…&code=… */
+  function retourBanque() {
+    var p = new URLSearchParams(location.search), st = p.get('state'), code = p.get('code'), err = p.get('error');
+    if (!st || !(code || err)) return;
+    history.replaceState(null, '', location.pathname);
+    if (err) { UI.openSheet('<h2>Banque non reliée</h2><p class="ink2">L\'accord n\'a pas été donné ou a été interrompu. Rien n\'a changé ; vous pouvez recommencer depuis Plus › Comptes.</p><div class="acts"><button class="btn" data-close>Fermer</button></div>'); return; }
+    var fin = UI.openSheet('<h2>Connexion à la banque…</h2><p class="ink2">Enregistrement de votre accord de lecture.</p>');
+    A.api('banqueRetour', { code: code, state: st }).then(function (r) {
+      fin();
+      UI.openSheet('<h2>✅ ' + esc(r.libelle) + ' reliée</h2><p class="ink2">' + r.comptes + ' compte(s) transmis par la banque, ' + r.reconnus + ' reconnu(s) dans votre budget.</p>' +
+        '<div class="acts"><button class="btn ghost" data-close>Fermer</button>' + (S.token ? '<button class="btn" id="lire">Lire mes comptes</button>' : '') + '</div>', function (sh, close) {
+        var b = $('#lire', sh); if (b) b.onclick = function () { close(); App.lireBanques(null); };
+      });
+      if (S.token) App.sync();
+    }, function (e) { fin(); UI.openSheet('<h2>Banque non reliée</h2><p class="ink2">' + esc(e.message) + '</p><div class="acts"><button class="btn" data-close>Fermer</button></div>'); });
+  }
+
   App.logout = function () {
     A.LS.del('token'); A.LS.del('cache'); S.token = ''; S.data = null; loginScreen();
   };
@@ -143,6 +186,7 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { /* hors ligne indisponible */ });
   }
   boot();
+  retourBanque();
   setTimeout(verifVersion, 1500);
   setInterval(verifVersion, 5 * 60000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifVersion(); });

@@ -136,6 +136,7 @@ var UI = window.UI = (function () {
         (mv.isCur ? '<div class="note">Recettes = reçues ' + eur0(mv.rec) + ' + attendues ' + eur0(mv.pendIn) + '. À venir = prélèvements et échéances de prêt pas encore passés. ' +
           (mv.envRest > 0 ? 'Si vous consommez toutes vos enveloppes variables restantes (' + eur0(mv.envRest) + '), il resterait <b>' + eur0(mv.ravApresEnv) + '</b>.' : '') + '</div>' : '') +
         '</section>';
+      out += banqueHome();
       // Alertes
       var sg = A.suggestions();
       var hot = sg.filter(function (s) { return s.sev === 'bad' || s.sev === 'warn'; }).slice(0, 6);
@@ -183,6 +184,7 @@ var UI = window.UI = (function () {
         series: [{ name: 'Comptes courants', color: 'var(--s1)', values: pr.total, area: true }], refs: [{ y: 0, label: '0 €', color: 'var(--bad)' }],
         markers: [{ i: pr.minI, label: 'point bas', color: pr.total[pr.minI] < 0 ? 'var(--bad)' : 'var(--s1)', below: true }], aria: 'Trésorerie prévue' });
       donutMonth($('#c-donut'), S.month);
+      bindBanque();
       bindCommon();
       var all = $('#allsg'); if (all) all.onclick = allSuggestions;
       $$('[data-sg]').forEach(function (b) { b.onclick = function () { suggDetail(A.suggestions()[+b.dataset.sg]); }; });
@@ -190,6 +192,32 @@ var UI = window.UI = (function () {
       $$('[data-tile]').forEach(function (t) { t.onclick = function () { var k = t.dataset.tile; if (k === 'go-tri') triExpress(); else go(tiles[k][0], tiles[k][1]); }; });
     }
   };
+  /* ---------------- Banques : lecture directe (5.3) ---------------- */
+  function quand(iso) {
+    if (!iso) return 'jamais';
+    var d = new Date(iso), h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), j = BM.ymd(d);
+    return (j === S.today ? "aujourd'hui" : j === BM.addDays(S.today, -1) ? 'hier' : 'le ' + A.dateLabel(j, true)) + ' à ' + h;
+  }
+  function banqueHome() {
+    var b = S.data.banque; if (!b || !b.pret) return '';
+    var rel = b.connexions.filter(function (c) { return c.reliee; }), pb = b.connexions.filter(function (c) { return c.dejaReliee && (!c.reliee || c.erreur || (c.jours != null && c.jours <= 10)); });
+    if (!rel.length && !pb.length) return '<section class="card span"><div class="row between"><div class="grow"><h2>Vos banques</h2><div class="small ink2 mt8">Reliez vos banques : les opérations arriveront chaque matin, sans relevé à importer.</div></div><button class="btn sm" data-go2="plus|comptes">Relier</button></div></section>';
+    var todo = S.ops.filter(function (o) { return BM.isUnclassified(o.cat) && o.date >= BM.addDays(S.today, -31); }).length, aj = b.ajouts, ec = ecarts(b);
+    return '<section class="card span"><h2>Vos banques</h2><div class="small ink2 mt8">Lues ' + quand(b.le) + ' · ' + rel.length + ' connexion(s) sur ' + b.connexions.length +
+      (aj ? '<br>Dernier ajout ' + quand(aj.le) + ' : ' + aj.n + ' opération(s)' : '') + '</div>' +
+      '<button class="btn block mt12" id="bq-lire"' + (S.lecture ? ' disabled' : '') + '>Lire mes comptes maintenant</button>' +
+      (todo ? '<button class="btn ghost block mt12" id="bq-tri">Classer ' + todo + ' opération(s) récente(s), catégories proposées</button>' : '') +
+      pb.map(function (c) { return '<p class="small warn mt8">' + esc(c.libelle) + ' (' + esc(c.qui) + ') : ' + esc(!c.reliee ? 'accord de lecture terminé, à relier de nouveau' : c.erreur || 'accord à renouveler dans ' + c.jours + ' jour(s)') + ' <button class="link" data-go2="plus|comptes">Voir ›</button></p>'; }).join('') +
+      ec.map(function (x) { return '<p class="small warn mt8">' + esc(x.nom) + ' : écart de ' + A.sgn(x.mt) + ' corrigé le ' + A.dateLabel(x.le) + ' d\'après le solde de la banque. Une opération manque ou est en double.</p>'; }).join('') + '</section>';
+  }
+  function ecarts(b) {
+    return Object.keys(b.parCompte || {}).map(function (n) { var p = b.parCompte[n]; return { nom: n, mt: p.ecartMt, le: p.ecartLe }; })
+      .filter(function (x) { return x.le && x.le >= BM.addDays(S.today, -3) && Math.abs(x.mt) >= 0.01; });
+  }
+  function bindBanque() {
+    var l = $('#bq-lire'); if (l) l.onclick = function () { App.lireBanques(l); };
+    var t = $('#bq-tri'); if (t) t.onclick = function () { triExpress(); };
+  }
   function tile(k, v, d, cls, key) {
     return '<div class="tile" ' + (key ? 'data-tile="' + key + '" style="cursor:pointer"' : '') + '><div class="k">' + k + '</div><div class="v num ' + (cls || '') + '">' + v + '</div><div class="d muted">' + d + '</div></div>';
   }

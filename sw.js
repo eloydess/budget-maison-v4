@@ -1,6 +1,6 @@
 /* Budget Maison — service worker : l'application s'ouvre même hors connexion (données du dernier passage). */
-var CACHE = 'bm-5.2';
-var FILES = ['./', 'index.html', 'styles.css?v=5.2', 'config.js?v=5.2', 'engine.js?v=5.2', 'importer.js?v=5.2', 'charts.js?v=5.2', 'core.js?v=5.2', 'ui.js?v=5.2', 'ui2.js?v=5.2', 'app.js?v=5.2',
+var CACHE = 'bm-5.3';
+var FILES = ['./', 'index.html', 'styles.css?v=5.3', 'config.js?v=5.3', 'engine.js?v=5.3', 'importer.js?v=5.3', 'charts.js?v=5.3', 'core.js?v=5.3', 'ui.js?v=5.3', 'ui2.js?v=5.3', 'app.js?v=5.3',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {

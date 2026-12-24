@@ -11,3 +11,7 @@ Même montage que l'application Pilotage. Ordre à respecter : ne jamais fermer 
 ## État au 22/12/2026
 Étapes 1 à 3 (accès) faites : projet Pages `budget-maison-v4`, Access « Budget Maison » (adresse principale et `*.`), règle « Budget maison - foyer », session d'un mois. Reste : adresse de la Directrice Générale à ajouter, essai sur téléphone, puis étapes 4 et 5.
 À chaque version : même numéro dans `version.json`, `engine.js` (VERSION), `index.html` et `sw.js` (sinon le bandeau de mise à jour ne s'affiche pas ou reste affiché).
+
+## 24/12/2026 — v5.3 : lecture directe des banques (Enable Banking, lecture seule)
+Demande de M. Gouin : comptes mis à jour chaque jour, comme dans Pilotage. Serveur : `gs/Banque.gs` (projet Apps Script « Budget Maison v4 »), clé dans la propriété `BQ_CLE`, déclencheur `bq_matin` (vers 6 h 10), registre des lignes lues dans l'onglet masqué BANQUE_LU. Accès séparé de celui de la pharmacie.
+Tant que la clé n'est pas installée, l'application n'affiche rien de nouveau. `gs/Code.gs` du dépôt n'est pas à jour : le programme en ligne fait foi (onglet PLAN, rattachement des échéances de prêt, ImportCSV.gs).

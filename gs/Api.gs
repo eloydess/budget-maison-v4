@@ -6,7 +6,7 @@
    Accès « Tout le monde ». La sécurité repose sur les codes d'accès
    (menu Budget Maison › Codes d'accès) et un jeton signé valable 30 jours.
    ===================================================================== */
-var API_VERSION = '4.1';
+var API_VERSION = '5.3';
 var API_TOKEN_DAYS = 30;
 
 function doGet(e) {
@@ -24,6 +24,7 @@ function doPost(e) {
       return api_json_({ ok: true, version: API_VERSION, foyer: p.foyer, users: Object.keys(api_users_()) });
     }
     if (action === 'login') return api_json_(api_login_(req.user, req.pin));
+    if (action === 'banqueRetour') return api_json_(bq_retour_(req.code, req.state)); // retour de la banque : protégé par un secret à usage unique
     var user = api_checkToken_(req.token);
     if (!user) return api_json_({ ok: false, auth: false, error: 'Session expirée : saisissez à nouveau votre code.' });
     var out = api_route_(action, req, user);
@@ -72,6 +73,8 @@ function api_route_(action, q, user) {
     case 'couverture': return { changed: setCouverture_(q.compte, q.date, user) };
     case 'saveParams': saveParams_(q.params || {}, user); return {};
     case 'recaler': return api_recaler_(q.compte, +q.solde, q.date, user, q.origine || '');
+    case 'banqueLire': return bq_lireMaintenant_(q.psu, user);
+    case 'banqueLien': return bq_lien_(q.id, user);
     case 'refreshTableau': buildTableau_(); return {};
     default: throw new Error('Action inconnue : ' + action);
   }
@@ -91,7 +94,7 @@ function api_bootstrap_(user, tit) {
     user: user, restreint: tit || '', version: API_VERSION, serverTime: new Date().toISOString(),
     today: Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'),
     params: readParams_(), comptes: comptes, categories: readCategories_(), regles: readRegles_(),
-    echeances: ech, prets: prets, objectifs: obj,
+    echeances: ech, prets: prets, objectifs: obj, plan: tit ? [] : readPlan_(), banque: bq_etat_(tit),
     // [id, date, compte, libellé, montant, catégorie, origine, mois forcé, commentaire]
     ops: ops.map(function (o) { return [o.id, o.date, o.compte, o.lib, o.mt, o.cat, o.origine === 'Manuel' ? 1 : 0, o.moisForce, o.comm]; })
   };

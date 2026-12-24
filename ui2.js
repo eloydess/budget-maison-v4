@@ -767,10 +767,22 @@ var UI2 = window.UI2 = (function () {
     out += (f === 'Courant' ? '<div class="tiles mt12">' + U().tile('Total comptes courants', eur0(tc), 'estimé aujourd\'hui') + '</div>'
       : f === 'Épargne' ? '<div class="tiles mt12">' + U().tile('Total épargne', eur0(te), 'livrets suivis') + '</div>'
       : '<div class="tiles t3 mt12">' + U().tile('Comptes courants', eur0(tc), 'estimé aujourd\'hui') + U().tile('Épargne', eur0(te), 'livrets suivis') + U().tile('Courants + épargne', eur0(tc + te), 'total général', tc + te < 0 ? 'bad' : '') + '</div>') +
+      banquesHtml() +
       '<p class="small ink2 mt12">Le solde est calculé à partir d\'un <b>solde de référence</b> (montant et date) et des opérations importées. S\'il diffère de votre banque, touchez le compte puis « Recaler » en saisissant le solde affiché par la banque.</p></section>';
     return out;
   }
+  /** Banques reliées : accord de lecture par banque et par titulaire (5.3). */
+  function banquesHtml() {
+    var b = S.data.banque; if (!b || !b.pret) return '';
+    return '<div class="card-head mt12" style="margin-bottom:4px"><h2>Banques reliées</h2></div>' + b.connexions.map(function (c) {
+      var etat = c.reliee ? 'Accord jusqu\'au ' + (c.jusqua ? A.dateLabel(c.jusqua, true) : '–') + ' · ' + (c.comptes.length ? c.comptes.map(esc).join(', ') : 'aucun compte reconnu') : (c.dejaReliee ? 'Accord terminé' : 'Pas encore reliée');
+      return '<div class="loan"><div class="row between"><div class="grow"><div class="b">' + esc(c.libelle) + ' · ' + esc(c.qui) + '</div><div class="small muted">' + etat + '</div>' + (c.erreur ? '<div class="small warn">' + esc(c.erreur) + '</div>' : '') + '</div>' +
+        '<button class="btn sm ' + (c.reliee ? 'ghost' : '') + '" data-relier="' + c.id + '">' + (c.dejaReliee ? 'Renouveler' : 'Relier') + '</button></div></div>';
+    }).join('') + (b.inconnus.length ? '<p class="small ink2">Comptes transmis par la banque mais absents de cette liste : ' + b.inconnus.map(function (x) { return esc(x.banque) + ' …' + esc(x.fin); }).join(', ') + '.</p>' : '') +
+      '<p class="small ink2">Lecture seule : aucun virement n\'est possible depuis l\'application. Vous saisissez vos codes uniquement sur le site de votre banque.</p>';
+  }
   function mountComptes() {
+    $$('[data-relier]').forEach(function (b) { b.onclick = function () { App.relierBanque(b, b.dataset.relier); }; });
     $$('[data-cptf]').forEach(function (b) { b.onclick = function () { S.cptF = b.dataset.cptf; U().render(true); }; });
     $$('[data-cpt]').forEach(function (b) { b.onclick = function () { compteSheet(b.dataset.cpt); }; });
     $('#addc').onclick = function () { compteSheet(null); };
