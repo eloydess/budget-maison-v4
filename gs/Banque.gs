@@ -10,7 +10,7 @@
    Réglages privés (Paramètres du projet > Propriétés du script) :
      BQ_CLE : contenu du fichier .pem de l'application Enable Banking du foyer
    ===================================================================== */
-var BQ_APP_ID = '';   // identifiant de l'application Enable Banking « Budget Maison »
+var BQ_APP_ID = '72e242f3-88a2-4ff8-8f57-be0b9c6f10aa';   // identifiant de l'application Enable Banking « Budget Maison »
 var BQ_API = 'https://api.enablebanking.com';
 var BQ_RETOUR = 'https://budget-maison-v4.pages.dev/';
 var BQ_FENETRE = 10;     // jours relus à chaque lecture
