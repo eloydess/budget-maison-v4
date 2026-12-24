@@ -165,13 +165,28 @@ function bq_solde_(balances, aujourdhui) {
  * importée par relevé : même compte, même montant, même jour, sinon le plus proche à 5 jours.
  */
 function bq_comparer_(lignes, ops, vus) {
-  var prises = {}, pool = {}, rang = {}, ajouter = [], relier = [];
+  var prises = {}, pool = {}, rang = {}, ajouter = [], relier = [], deplacer = [], presentes = {}, parId = {};
+  var plat = function (x) { return BM.norm(x).replace(/[^A-Z0-9]/g, ''); };
   Object.keys(vus).forEach(function (k) { prises[vus[k]] = true; });
   ops.forEach(function (o) { if (!prises[o.id]) { var k = o.compte + '|' + o.mt.toFixed(2); (pool[k] = pool[k] || []).push(o); } });
   var neuves = lignes.filter(function (l) {
     var base = l.compte + '|' + l.date + '|' + l.mt.toFixed(2) + '|' + (l.ref || BM.norm(l.lib).replace(/[^A-Z0-9]/g, ''));
-    rang[base] = (rang[base] || 0) + 1; l.cle = base + '|' + rang[base];
+    rang[base] = (rang[base] || 0) + 1; l.cle = base + '|' + rang[base]; presentes[l.cle] = true;
     return !Object.prototype.hasOwnProperty.call(vus, l.cle);
+  });
+  // La banque change parfois la date d'une opération déjà publiée : l'ancienne ligne a disparu, la même revient à une autre date.
+  // L'opération du classeur est alors déplacée, jamais ajoutée une 2e fois.
+  ops.forEach(function (o) { parId[o.id] = o; });
+  var encoreLa = {}; Object.keys(vus).forEach(function (k) { if (presentes[k]) encoreLa[vus[k]] = true; });
+  var orphelines = Object.keys(vus).filter(function (k) { return !presentes[k] && !encoreLa[vus[k]] && parId[vus[k]]; });
+  neuves = neuves.filter(function (l) {
+    for (var i = 0; i < orphelines.length; i++) {
+      var o = parId[vus[orphelines[i]]];
+      if (o.compte === l.compte && o.mt === l.mt && plat(o.lib) === plat(l.lib) && Math.abs(BM.diffDays(o.date, l.date)) <= 5) {
+        orphelines.splice(i, 1); deplacer.push({ l: l, id: o.id }); relier.push({ l: l, id: o.id }); return false;
+      }
+    }
+    return true;
   });
   var reste = neuves.filter(function (l) {
     var L = pool[l.compte + '|' + l.mt.toFixed(2)] || [];
@@ -183,7 +198,7 @@ function bq_comparer_(lignes, ops, vus) {
     L.forEach(function (o, j) { var x = Math.abs(BM.diffDays(o.date, l.date)); if (x <= 5 && x < bd) { bd = x; best = j; } });
     if (best >= 0) relier.push({ l: l, id: L.splice(best, 1)[0].id }); else ajouter.push(l);
   });
-  return { ajouter: ajouter, relier: relier };
+  return { ajouter: ajouter, relier: relier, deplacer: deplacer };
 }
 
 /* ---------------- Registre des lignes déjà lues ---------------- */
@@ -254,6 +269,7 @@ function bq_lire_(psu, user) {
       res.ajoutees = add.length;
       res.ajouts = { le: now.toISOString(), n: add.length, aClasser: add.filter(function (o) { return BM.isUnclassified(o.cat); }).length };
     }
+    cmp.deplacer.forEach(function (x) { patchOps_([x.id], { date: x.l.date }, user); });
     bq_noter_(cmp.relier);
     // 3. Contrôle du solde : la banque fait foi, tout écart est signalé
     var ops = readOps_();
